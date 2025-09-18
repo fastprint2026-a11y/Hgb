@@ -1,0 +1,466 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ZAIN.NET Crypto Futures – Full Final (Single File)</title>
+<!-- Lightweight Charts (CDN) -->
+<script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+/* Basic dark Binance-like theme - compact and self-contained */
+:root{
+  --bg:#0b1320; --panel:#0f1720; --muted:#9aa4b2; --accent:#00b07c; --danger:#ff5c6c;
+  --card:#0c1722; --glass: rgba(255,255,255,0.03);
+}
+html,body{height:100%;margin:0;font-family:Inter,Segoe UI,Roboto,Arial;}
+body{background:var(--bg);color:#e6eef6;font-size:13px;}
+
+/* Layout */
+.app{display:grid;grid-template-columns:260px 1fr 320px;grid-template-rows:56px 1fr;gap:12px;height:100vh;padding:12px;}
+.header{grid-column:1/4;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:10px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;}
+.left{grid-row:2; background:var(--panel);border-radius:10px;padding:12px;overflow:auto;}
+.center{grid-row:2; background:var(--panel);border-radius:10px;padding:12px;display:flex;flex-direction:column; gap:8px;overflow:hidden;}
+.right{grid-row:2;background:var(--panel);border-radius:10px;padding:12px;overflow:auto;}
+
+/* small components */
+.input, select, button{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px;border-radius:6px;color:#e6eef6;}
+.row{display:flex;gap:8px;align-items:center;}
+.small{font-size:12px;color:var(--muted);}
+.badge{padding:4px 8px;border-radius:999px;background:var(--glass);font-weight:600;color:var(--muted);}
+
+/* table like list */
+.table{width:100%;border-collapse:collapse;color:#d7e7f2;}
+.table thead td{color:var(--muted);padding:6px 8px;}
+.table tbody td{padding:6px 8px;border-top:1px solid rgba(255,255,255,0.02);}
+
+.card{background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);padding:8px;border-radius:8px;}
+
+/* responsive */
+@media (max-width:1000px){.app{grid-template-columns:1fr;grid-template-rows:56px auto auto;padding:8px;} .right{order:3;} .left{order:2} .center{order:1}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="font-weight:700">ZAIN.NET Crypto Futures</div>
+      <div class="small">Full Final — single-file</div>
+      <div class="badge" id="versionBadge">v1.0</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button id="scanBtn" class="input">Scan (Full)</button>
+      <button id="stopBtn" class="input">Stop</button>
+      <button id="exportBtn" class="input">Export CSV</button>
+    </div>
+  </div>
+
+  <div class="left">
+    <div class="card">
+      <div style="font-weight:700">Config (quick)</div>
+      <div class="row" style="margin-top:8px;flex-direction:column;">
+        <label class="small">Symbol list (comma)</label>
+        <input id="symbolList" class="input" value="BTCUSDT,ETHUSDT,BNBUSDT,SOLUSDT,DOTUSDT" />
+        <div style="height:8px"></div>
+        <div class="row" style="width:100%;">
+          <div style="flex:1">
+            <label class="small">Timeframe</label>
+            <select id="timeframe" class="input">
+              <option value="1m">1m</option>
+              <option value="5m">5m</option>
+              <option value="15m" selected>15m</option>
+              <option value="1h">1h</option>
+              <option value="4h">4h</option>
+              <option value="1d">1d</option>
+            </select>
+          </div>
+          <div style="width:8px"></div>
+          <div style="flex:1">
+            <label class="small">Candles (optional)</label>
+            <input id="candles" class="input" value="500" />
+          </div>
+        </div>
+
+        <div style="height:8px"></div>
+        <label class="small">Show money fields</label>
+        <div style="display:flex;gap:8px;">
+          <input type="checkbox" id="showMoney" /> <label class="small">Modal IDR & IDR/USDT (default hidden)</label>
+        </div>
+        <div style="height:8px"></div>
+
+        <div class="row">
+          <label class="small">Preset Exchange</label>
+          <select id="presetExchange" class="input">
+            <option value="binance" selected>Binance</option>
+            <option value="bybit">Bybit</option>
+            <option value="kucoin">KuCoin</option>
+            <option value="indodax">Indodax</option>
+          </select>
+        </div>
+
+        <div style="height:8px"></div>
+        <div class="row">
+          <label class="small">Risk per trade (%)</label>
+          <input id="riskPct" class="input" value="1" />
+          <div style="width:8px"></div>
+          <label class="small">RRR target</label>
+          <input id="rrrInput" class="input" value="2" />
+        </div>
+
+      </div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card">
+      <div style="font-weight:700">Filters</div>
+      <div style="height:8px"></div>
+      <label class="small">Liquidity</label>
+      <select id="liquidFilter" class="input">
+        <option value="all" selected>All</option>
+        <option value="hyper">Hyperliquid</option>
+        <option value="low">Low volume</option>
+      </select>
+      <div style="height:8px"></div>
+      <label class="small">Risk label filter</label>
+      <select id="riskFilter" class="input">
+        <option value="all">All</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option>
+      </select>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card">
+      <div style="font-weight:700">Backtest / Upload</div>
+      <div style="height:8px"></div>
+      <input id="fileInput" type="file" style="display:block" />
+      <div class="small">Upload CSV/JSON historical candles (optional) for backtest.</div>
+      <div style="height:8px"></div>
+      <button id="runBacktest" class="input">Run Backtest</button>
+    </div>
+
+  </div>
+
+  <div class="center">
+    <div style="display:flex;gap:8px;align-items:center;">
+      <div style="flex:1" class="card">
+        <div style="font-weight:700">Chart</div>
+        <div id="chart" style="height:320px;"></div>
+      </div>
+      <div style="width:12px"></div>
+      <div style="width:260px" class="card">
+        <div style="font-weight:700">Indicators</div>
+        <div style="height:8px"></div>
+        <div class="small">EMA Fast</div><input id="emaFast" class="input" value="20" />
+        <div style="height:6px"></div>
+        <div class="small">EMA Slow</div><input id="emaSlow" class="input" value="50" />
+        <div style="height:6px"></div>
+        <div class="small">RSI length</div><input id="rsiLen" class="input" value="14" />
+        <div style="height:6px"></div>
+        <div class="small">MACD fast/slow/signal (comma)</div><input id="macdParams" class="input" value="12,26,9" />
+        <div style="height:6px"></div>
+        <div class="small">Bollinger length & mult</div><input id="bbParams" class="input" value="20,2" />
+      </div>
+    </div>
+
+    <div class="card" style="flex:1;overflow:auto;">
+      <div style="font-weight:700">Scan Results & Summary</div>
+      <div id="summary" class="small" style="margin-top:8px">No scans yet</div>
+      <div style="height:8px"></div>
+      <table class="table" id="resultsTable">
+        <thead><tr><td>Pair</td><td>Type</td><td>Entry</td><td>SL</td><td>TP1</td><td>RRR</td><td>Risk</td><td>Exch</td><td>Conf</td></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="card">
+      <div style="font-weight:700">Winrate & Stats</div>
+      <div style="height:8px"></div>
+      <div class="small" id="winrateBox">Winrate: -</div>
+      <div style="height:8px"></div>
+      <div class="small" id="countsBox">Total: 0 | Long: 0 | Short: 0 | Queue: 0</div>
+      <div style="height:8px"></div>
+      <div class="small" id="winsLossesBox">Wins: 0 | Losses: 0</div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card">
+      <div style="font-weight:700">Trade History (backtest)</div>
+      <div style="height:8px"></div>
+      <div id="historyBox" class="small">No history yet</div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card">
+      <div style="font-weight:700">Notes & Tips</div>
+      <div class="small">- Modal & Kurs IDR are optional. Default hidden for technical scan.</div>
+      <div class="small">- Winrate counts only Long + Short. Queue ignored.</div>
+      <div class="small">- For live trading use proper secured backend for API keys.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* --------------------------------------------------
+  Core client-side implementation
+  - This is a single-file app designed for GitHub Pages.
+  - It uses sample in-memory data if no real exchange connection.
+-------------------------------------------------- */
+
+// --- simple helper utilities ---
+function $(id){return document.getElementById(id);}
+function el(tag, attrs){const e=document.createElement(tag); if(attrs) Object.assign(e,attrs); return e;}
+
+// --- sample candles (if user uploads data, will override) ---
+const SAMPLE_CANDLES = (function(){
+  // generate small dummy data for chart
+  const out=[];
+  let t = Date.now();
+  let price = 30000;
+  for(let i=0;i<500;i++){
+    const open = price + (Math.random()-0.5)*200;
+    const close = open + (Math.random()-0.5)*400;
+    const high = Math.max(open, close) + Math.random()*200;
+    const low = Math.min(open, close) - Math.random()*200;
+    const vol = Math.random()*1000;
+    out.push({time: Math.floor((t - (500-i)*60*1000)/1000), open, high, low, close, volume: vol});
+    price = close;
+  }
+  return out;
+})();
+
+// --- state ---
+const STATE = {
+  results: [],
+  history: [],
+  candles: SAMPLE_CANDLES,
+};
+
+// --- chart ---
+const chart = LightweightCharts.createChart(document.getElementById('chart'), {
+  width: document.getElementById('chart').clientWidth,
+  height: 320,
+  layout: {background: {color: '#0b1320'}, textColor: '#dbe8f5'}, 
+  grid: {vertLines:{color:'#0b1320'}, horzLines:{color:'#0b1320'}},
+});
+const candleSeries = chart.addCandlestickSeries();
+candleSeries.setData(STATE.candles.map(c=>({time:c.time, open:c.open, high:c.high, low:c.low, close:c.close})));
+
+// --- indicators implementation (simple client-side) ---
+function sma(values, period){
+  const out=[]; let sum=0;
+  for(let i=0;i<values.length;i++){
+    sum += values[i];
+    if(i>=period) sum -= values[i-period];
+    if(i>=period-1) out.push(sum/period); else out.push(null);
+  }
+  return out;
+}
+function ema(values, period){
+  const out=[];
+  const k = 2/(period+1);
+  let prev = values[0];
+  for(let i=0;i<values.length;i++){
+    if(i===0){ out.push(values[0]); prev = values[0]; continue; }
+    const val = values[i]*k + prev*(1-k);
+    out.push(val); prev = val;
+  }
+  return out;
+}
+function rsi(values, period){
+  const out=[];
+  let gains=0, losses=0;
+  for(let i=1;i<values.length;i++){
+    const diff = values[i]-values[i-1];
+    if(i<=period){ if(diff>0) gains+=diff; else losses+=Math.abs(diff); if(i===period){ const rs=gains/Math.max(1,losses); const rsi=100-(100/(1+rs)); out.push(rsi);} else out.push(null); }
+    else{ const diff2=values[i]-values[i-1]; gains = (gains*(period-1) + Math.max(0,diff2))/period; losses = (losses*(period-1) + Math.max(0,-diff2))/period; const rs=gains/Math.max(1,losses); out.push(100-(100/(1+rs))); }
+  }
+  // pad beginning to match length
+  out.unshift(null);
+  return out;
+}
+function macd(values, fast=12, slow=26, signal=9){
+  const fastE = ema(values, fast);
+  const slowE = ema(values, slow);
+  const macdLine = values.map((v,i)=>fastE[i]-slowE[i]);
+  const signalLine = ema(macdLine, signal);
+  const hist = macdLine.map((v,i)=>v - (signalLine[i]||0));
+  return {macdLine, signalLine, hist};
+}
+
+// --- core scan logic (confluence rules) ---
+function generateSignals(symbols){
+  // For demo we use the same candle data – in real use you'd fetch symbol-specific candles.
+  const close = STATE.candles.map(c=>c.close);
+  const emaFastN = parseInt($('emaFast').value||20);
+  const emaSlowN = parseInt($('emaSlow').value||50);
+  const rsiN = parseInt($('rsiLen').value||14);
+  const macdParams = ($('macdParams').value||'12,26,9').split(',').map(Number);
+  const bbParts = ($('bbParams').value||'20,2').split(',').map(Number);
+  const macdRes = macd(close, macdParams[0], macdParams[1], macdParams[2]);
+  const emaFastArr = ema(close, emaFastN);
+  const emaSlowArr = ema(close, emaSlowN);
+  const rsiArr = rsi(close, rsiN);
+
+  const latest = STATE.candles[STATE.candles.length-1];
+  const latestClose = latest.close;
+  const results = [];
+  symbols.forEach((s, idx)=>{
+    // create a fake liquidity/exchange suitability estimate (demo heuristics)
+    const avgVol = STATE.candles.slice(-50).reduce((a,b)=>a+b.volume,0)/50;
+    const liquidityScore = avgVol > 400 ? 'hyper' : (avgVol > 150 ? 'normal' : 'low');
+    const exchangeSuitability = (s.toLowerCase().includes('usdt')) ? 'binance/bybit' : 'indodax';
+
+    // compute confluence
+    const emaFastVal = emaFastArr[emaFastArr.length-1];
+    const emaSlowVal = emaSlowArr[emaSlowArr.length-1];
+    const macdH = macdRes.hist[macdRes.hist.length-1];
+    const rsiVal = rsiArr[rsiArr.length-1] || 50;
+
+    let type = 'queue'; // default: queue
+    let conf = 0;
+    // simple rules:
+    if(emaFastVal > emaSlowVal) { conf += 30; }
+    if(macdH > 0) { conf += 25; }
+    if(rsiVal > 45 && rsiVal < 75) { conf += 15; }
+    if(latestClose > emaFastVal) { conf += 10; }
+
+    if(conf >= 60) type = 'long';
+    else if(conf <= 20) type = 'short';
+    else type = 'queue';
+
+    // risk label heuristic: based on volatility (ATR-like simple)
+    const highs = STATE.candles.slice(-14).map(c=>c.high);
+    const lows = STATE.candles.slice(-14).map(c=>c.low);
+    const atrApprox = highs.reduce((a,b,i)=>a + Math.abs(b - lows[i]),0)/14;
+    let riskLabel = 'low';
+    if(atrApprox > latestClose*0.02) riskLabel = 'high';
+    else if(atrApprox > latestClose*0.01) riskLabel = 'med';
+
+    // compute SL/TP simple: SL = latestClose - ATR*1 (for long), TP1 = entry + ATR*rrr
+    const rrr = parseFloat($('rrrInput').value || 2);
+    const sl = type === 'long' ? (latestClose - atrApprox) : (type === 'short' ? (latestClose + atrApprox) : null);
+    const tp1 = type === 'long' ? (latestClose + atrApprox*rrr) : (type === 'short' ? (latestClose - atrApprox*rrr) : null);
+    const rrrComputed = sl ? Math.abs((tp1 - latestClose) / (latestClose - sl)) : '-';
+    const confidencePct = Math.min(100, Math.round(conf));
+
+    // exchange note: mark if not futures-suitable (demo rule)
+    const exchangeNote = exchangeSuitability.includes('binance') ? 'binance' : exchangeSuitability;
+
+    results.push({
+      pair: s.trim(), type, entry: latestClose.toFixed(2), sl: sl ? sl.toFixed(2) : '-', tp1: tp1 ? tp1.toFixed(2) : '-', rrr: rrrComputed, risk: riskLabel, exchange: exchangeNote, conf: confidencePct, liquidity: liquidityScore
+    });
+  });
+  return results;
+}
+
+// --- result rendering and winrate ---
+function renderResults(results){
+  const tbody = document.querySelector('#resultsTable tbody');
+  tbody.innerHTML='';
+  let counts={total:results.length,long:0,short:0,queue:0};
+  let wins=0, losses=0; // from history/backtest
+  results.forEach(r=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r.pair}</td><td>${r.type}</td><td>${r.entry}</td><td>${r.sl}</td><td>${r.tp1}</td><td>${r.rrr}</td><td>${r.risk}</td><td>${r.exchange}</td><td>${r.conf}%</td>`;
+    tbody.appendChild(tr);
+    counts.total++;
+    if(r.type==='long') counts.long++;
+    else if(r.type==='short') counts.short++;
+    else counts.queue++;
+  });
+
+  // winrate calc: only long + short considered
+  const evaluated = counts.long + counts.short;
+  // compute win/lose from STATE.history (simple mapping): history entries have {pair,type,win:true/false}
+  STATE.history.forEach(h => {
+    if(h.type==='long' || h.type==='short'){
+      if(h.win) wins++; else losses++;
+    }
+  });
+  let winrateText = '-';
+  if(evaluated>0){
+    // compute wins among evaluated pairs in history if matching pair+type
+    // fallback: use history wins/losses aggregate if available
+    const histMatches = STATE.history.filter(h=>h.type==='long' || h.type==='short');
+    const histWins = histMatches.filter(h=>h.win).length;
+    const histTotal = histMatches.length;
+    if(histTotal>0) winrateText = Math.round((histWins/histTotal)*10000)/100 + '%';
+    else winrateText = 'N/A (no history)';
+  }
+
+  $('countsBox').innerText = `Total: ${counts.total} | Long: ${counts.long} | Short: ${counts.short} | Queue: ${counts.queue}`;
+  $('winrateBox').innerText = `Winrate: ${winrateText}`;
+  $('winsLossesBox').innerText = `Wins: ${wins} | Losses: ${losses}`;
+  $('summary').innerText = `Scanned ${counts.total} pairs — evaluated ${evaluated} (Long+Short).`;
+}
+
+// --- scan flow ---
+$('scanBtn').addEventListener('click', ()=>{
+  const symbols = $('symbolList').value.split(',').map(s=>s.trim()).filter(Boolean);
+  const results = generateSignals(symbols);
+  STATE.results = results;
+  renderResults(results);
+});
+
+$('stopBtn').addEventListener('click', ()=>{ /* stop any running process (demo stub) */ alert('Stopped (demo)'); });
+
+// export csv
+$('exportBtn').addEventListener('click', ()=>{
+  const rows = [['pair','type','entry','sl','tp1','rrr','risk','exchange','conf']];
+  STATE.results.forEach(r=> rows.push([r.pair,r.type,r.entry,r.sl,r.tp1,r.rrr,r.risk,r.exchange,r.conf]));
+  const csv = rows.map(r=>r.map(c=>`"${c}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='scan_results.csv'; a.click(); URL.revokeObjectURL(url);
+});
+
+// backtest stub: simple simulation using uploaded candles or sample
+$('runBacktest').addEventListener('click', ()=>{
+  // in this demo we pretend we executed evaluated signals and randomly assign win/lose based on conf
+  const history = [];
+  STATE.results.forEach(r=>{
+    if(r.type==='long' || r.type==='short'){
+      const chance = r.conf/100;
+      const win = Math.random() < chance;
+      history.push({pair:r.pair,type:r.type,win,entry:r.entry,sl:r.sl,tp1:r.tp1,conf:r.conf});
+    }
+  });
+  STATE.history = history;
+  $('historyBox').innerText = history.map(h=>`${h.pair} ${h.type} ${h.win?'WIN':'LOSS'} (conf ${h.conf}%)`).join('\n');
+  renderResults(STATE.results);
+});
+
+// file upload handling (very simple)
+$('fileInput').addEventListener('change', (ev)=>{
+  const f = ev.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const text = e.target.result;
+      // detect CSV vs JSON
+      if(f.name.endsWith('.csv')){
+        const lines = text.split(/\r?\n/).filter(Boolean);
+        const candles = lines.slice(1).map(l=>{ const p=l.split(','); return {time:parseInt(p[0]),open:parseFloat(p[1]),high:parseFloat(p[2]),low:parseFloat(p[3]),close:parseFloat(p[4]),volume:parseFloat(p[5]||0)}; });
+        STATE.candles = candles;
+      } else {
+        const obj = JSON.parse(text);
+        if(Array.isArray(obj)) STATE.candles = obj;
+      }
+      candleSeries.setData(STATE.candles.map(c=>({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
+      alert('Historical data loaded (demo).');
+    }catch(err){ alert('Failed to parse file: '+err.message); }
+  };
+  reader.readAsText(f);
+});
+
+// init sample on load
+renderResults([]);
+</script>
+</body>
+</html>
